@@ -32,7 +32,7 @@ let dragging=false;
 function draggable(b,key){
  let moved=false;
  b.style.touchAction="none";b.style.cursor="grab";
- if(!key.startsWith("pics/"))b.style.maxWidth="min(240px,100%)";
+ if(!key.startsWith("pics/"))b.style.maxWidth="min(320px,100%)";
  b.onclick=()=>{if(!moved)show(key);moved=false};
  b.onpointerdown=e=>{
   if(e.button)return;
@@ -53,14 +53,15 @@ function draggable(b,key){
    if(!pos)return;
    dragging=false;
    const tier=Math.max(0,tiers.findLastIndex(t=>t.parentNode.offsetTop<=pos.y+start.height/2));
-   try{await db.doc(key).update({x:pos.x,y:pos.y,depth:tier})}catch(err){fail()}
+   const dy=Math.max(0,Math.round(pos.y-tiers[tier].parentNode.offsetTop));
+   try{await db.doc(key).update({x:pos.x,dy,y:null,depth:tier})}catch(err){fail()}
    render();
   };
  };
 }
 function render(){
  if(dragging)return;
- berg.querySelectorAll(":scope>button").forEach(b=>b.remove());
+ berg.querySelectorAll(":scope>button,section>button").forEach(b=>b.remove());
  tiers.forEach(t=>t.textContent="");
  [...Object.entries(facts).map(([id,f])=>["facts/"+id,f]),...Object.entries(pics).map(([id,f])=>["pics/"+id,f])]
  .sort((a,b)=>a[1].at-b[1].at).forEach(([key,f])=>{
@@ -70,14 +71,29 @@ function render(){
    const i=new Image();i.src=picUrl(f.asset);i.alt=f.who?"Picture added by "+f.who:"Picture";b.append(i);
   }else{b.className="chip";b.textContent=f.text}
   draggable(b,key);
-  if(Number.isFinite(f.x)&&Number.isFinite(f.y)){place(b,f.x,f.y);berg.append(b)}
+  const depth=tiers[f.depth]?f.depth:0;
+  // dy is measured from the item's own tier; older items stored y from the top of the iceberg
+  const dy=Number.isFinite(f.dy)?f.dy:Number.isFinite(f.y)?f.y-depth*170:null;
+  if(Number.isFinite(f.x)&&dy!==null){place(b,f.x,dy);tiers[depth].parentNode.append(b)}
   else
   (tiers[f.depth]||tiers[0]).append(b);
  });
+ fit();
+ berg.querySelectorAll("img").forEach(i=>i.onload=fit);
+}
+// each tier grows to hold whatever was dropped in it
+function fit(){
+ tiers.forEach(t=>{
+  const s=t.parentNode;
+  const bottom=Math.max(0,...[...s.querySelectorAll(":scope>button")].map(b=>b.offsetTop+b.offsetHeight+10));
+  s.style.minHeight=Math.max(170,bottom)+"px";
+ });
+ // the waterline stays at the end of tier 1; extra depth below the picture is dark water
+ berg.style.backgroundSize="100% "+tiers[0].parentNode.offsetHeight*7+"px";
 }
 async function move(key,depth){
  if(!item(key)||item(key).depth===depth)return;
- try{await db.doc(key).update({depth,x:null,y:null})}catch(e){fail()}
+ try{await db.doc(key).update({depth,x:null,y:null,dy:null})}catch(e){fail()}
 }
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 async function addPic(file){
