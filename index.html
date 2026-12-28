@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src https://*.supabase.co; connect-src https://*.supabase.co wss://*.supabase.co; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Team iceberg</title>
+<meta name="claude:search" content="A shared iceberg chart where colleagues add facts or pictures in seven unnamed tiers. Entries can be moved or removed, and everyone sees the same chart.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef4f6;--ink:#0d2233;--field:#fff;--line:#9fb6c3;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#07131d;--ink:#e6f1f5;--field:#10222f;--line:#35505f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#07131d;--ink:#e6f1f5;--field:#10222f;--line:#35505f;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 "Bricolage Grotesque",system-ui,sans-serif}
+main{max-width:860px;margin:auto;padding:20px 12px}
+#title{font-family:inherit;font-weight:800;font-size:clamp(1.8rem,6vw,3rem);width:100%;border:0;background:none;color:inherit;padding:0}
+.add{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+input,select,button{font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+#text{flex:1 1 240px}#who{width:130px}
+button{cursor:pointer;font-weight:600}button:disabled{opacity:.5;cursor:default}
+#status{min-height:1.4em;margin:0 0 8px}
+#berg{position:relative;border-radius:10px;overflow:hidden}
+#berg>svg{position:absolute;inset:0;width:100%;height:100%}
+.tier{position:relative;min-height:130px;padding:10px;color:#fff;border-top:1px dashed #ffffff66}
+.tier:nth-of-type(1){background:#a9d8ee;color:#0d2233;border:0}
+.tier:nth-of-type(2){background:#3391b8;border-top:3px solid #fff}
+.tier:nth-of-type(3){background:#26769f}
+.tier:nth-of-type(4){background:#1b5c85}
+.tier:nth-of-type(5){background:#12466a}
+.tier:nth-of-type(6){background:#0b304e}
+.tier:nth-of-type(7){background:#051a2e}
+.tier.over{outline:3px solid #ffd45a;outline-offset:-3px}
+.chips{position:relative;z-index:1;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px}
+.pic{padding:0;background:none;border:0;max-width:100%;line-height:0}.pic img{width:100%;height:auto;border-radius:6px;pointer-events:none}
+#full img{max-width:100%;max-height:30vh}#sizing{display:block;margin-bottom:8px}#sizing[hidden]{display:none}#size{width:100%;padding:0}
+.chip{background:#fff;color:#0d2233;border:0;box-shadow:0 2px 0 #0005;max-width:100%;overflow-wrap:anywhere;text-align:left}
+dialog{background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:10px;width:min(420px,92vw)}
+dialog p{overflow-wrap:anywhere;margin-top:0}
+dialog div{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+</style>
+</head>
+<body>
+<main>
+<input id="title" aria-label="Iceberg title" maxlength="80" value="Team iceberg" disabled>
+<div class="add">
+<input id="text" placeholder="Add a fact" maxlength="200" aria-label="Fact">
+<select id="depth" aria-label="Depth"></select>
+<input id="who" placeholder="Name (optional)" maxlength="40" aria-label="Your name">
+<button id="add" disabled>Add fact</button>
+<button id="addpic" hidden>Add picture</button><input id="file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+</div>
+<p id="status" role="status">Loading the iceberg…</p>
+<div id="berg">
+</div>
+</main>
+<dialog id="login"><p>Enter the team password</p><input id="pw" type="password" autocomplete="current-password" aria-label="Team password"><div><button id="enter">Enter</button></div><small id="err" role="alert"></small></dialog>
+<dialog id="dlg">
+<p id="full"></p><label id="sizing" hidden>Size <output id="pct"></output><input id="size" type="range" min="50" max="250" step="5"></label>
+<small id="by"></small>
+<div><select id="move" aria-label="Move to depth"></select><button id="del">Remove</button><button id="close">Close</button></div>
+</dialog>
+<script src="supabase.js"></script>
+<script src="config.js"></script>
+<script src="backend.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
