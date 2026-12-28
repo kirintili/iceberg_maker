@@ -2,13 +2,10 @@ const $=id=>document.getElementById(id);
 const BASE=120;
 const berg=$("berg");
 const tiers=Array.from({length:7},(_,i)=>{
- const s=document.createElement("section");s.className="tier";s.setAttribute("aria-label","Tier "+(i+1));
+ const s=document.createElement("section");s.className="tier";s.style.minHeight="170px";s.setAttribute("aria-label","Tier "+(i+1));
  const c=document.createElement("div");c.className="chips";
  s.append(c);berg.append(s);
  $("depth").add(new Option("Tier "+(i+1),i));$("move").add(new Option("Tier "+(i+1),i));
- s.ondragover=e=>{e.preventDefault();s.classList.add("over")};
- s.ondragleave=()=>s.classList.remove("over");
- s.ondrop=e=>{e.preventDefault();s.classList.remove("over");move(e.dataTransfer.getData("text/plain"),i)};
  return c;
 });
 berg.insertAdjacentHTML("afterbegin",'<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" style="z-index:1;pointer-events:none"><polygon fill="#fff" opacity=".22" points="50,3 57,11 62,9 70,20 79,24 76,36 91,50 84,62 89,74 70,88 58,97 44,91 27,86 14,70 20,58 9,45 26,32 24,23 36,18 40,10"/></svg>');
@@ -26,7 +23,44 @@ function show(key){
  $("sizing").hidden=!pic;
  $("by").textContent=f.who?"Added by "+f.who:"";$("move").value=f.depth;$("del").textContent="Remove";$("dlg").showModal();
 }
+const clamp=(v,max)=>Math.min(Math.max(v,0),Math.max(max,0));
+// x is 0-100 across the free width, so items stay inside on any screen; y is pixels from the top
+function place(b,x,y){
+ Object.assign(b.style,{position:"absolute",zIndex:2,left:clamp(x,100)+"%",top:Math.max(+y,0)+"px",transform:"translateX(-"+clamp(x,100)+"%)"});
+}
+let dragging=false;
+function draggable(b,key){
+ let moved=false;
+ b.style.touchAction="none";b.style.cursor="grab";
+ if(!key.startsWith("pics/"))b.style.maxWidth="min(240px,100%)";
+ b.onclick=()=>{if(!moved)show(key);moved=false};
+ b.onpointerdown=e=>{
+  if(e.button)return;
+  moved=false;
+  const start=b.getBoundingClientRect(),dx=e.clientX-start.left,dy=e.clientY-start.top;
+  let pos=null;
+  b.setPointerCapture(e.pointerId);
+  b.onpointermove=m=>{
+   if(!pos&&Math.hypot(m.clientX-e.clientX,m.clientY-e.clientY)<6)return;
+   moved=dragging=true;
+   const area=berg.getBoundingClientRect(),free=area.width-start.width;
+   pos={x:free>0?clamp(m.clientX-dx-area.left,free)/free*100:0,y:Math.round(clamp(m.clientY-dy-area.top,area.height-start.height))};
+   if(b.parentNode!==berg){berg.append(b);b.style.width=start.width+"px";b.setPointerCapture(e.pointerId)}
+   place(b,pos.x,pos.y);
+  };
+  b.onpointerup=b.onpointercancel=async()=>{
+   b.onpointermove=b.onpointerup=b.onpointercancel=null;
+   if(!pos)return;
+   dragging=false;
+   const tier=Math.max(0,tiers.findLastIndex(t=>t.parentNode.offsetTop<=pos.y+start.height/2));
+   try{await db.doc(key).update({x:pos.x,y:pos.y,depth:tier})}catch(err){fail()}
+   render();
+  };
+ };
+}
 function render(){
+ if(dragging)return;
+ berg.querySelectorAll(":scope>button").forEach(b=>b.remove());
  tiers.forEach(t=>t.textContent="");
  [...Object.entries(facts).map(([id,f])=>["facts/"+id,f]),...Object.entries(pics).map(([id,f])=>["pics/"+id,f])]
  .sort((a,b)=>a[1].at-b[1].at).forEach(([key,f])=>{
@@ -35,15 +69,15 @@ function render(){
    b.className="pic";b.style.width=width(f.scale);
    const i=new Image();i.src=picUrl(f.asset);i.alt=f.who?"Picture added by "+f.who:"Picture";b.append(i);
   }else{b.className="chip";b.textContent=f.text}
-  b.draggable=true;
-  b.ondragstart=e=>e.dataTransfer.setData("text/plain",key);
-  b.onclick=()=>show(key);
+  draggable(b,key);
+  if(Number.isFinite(f.x)&&Number.isFinite(f.y)){place(b,f.x,f.y);berg.append(b)}
+  else
   (tiers[f.depth]||tiers[0]).append(b);
  });
 }
 async function move(key,depth){
  if(!item(key)||item(key).depth===depth)return;
- try{await db.doc(key).update({depth})}catch(e){fail()}
+ try{await db.doc(key).update({depth,x:null,y:null})}catch(e){fail()}
 }
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 async function addPic(file){
@@ -96,7 +130,7 @@ try{$("who").value=localStorage.getItem("who")||""}catch(e){}
   clearTimeout(timer);
   facts={};s.docs.forEach(d=>facts[d.id]=d.data());render();
   $("add").disabled=false;$("title").disabled=false;
-  say(s.docs.length?"Select a fact or picture to change it, or drag it to another tier.":"No facts yet. Add the first one.");
+  say(s.docs.length?"Select a fact or picture to change it, or drag it anywhere.":"No facts yet. Add the first one.");
  },lost);
  db.collection("pics").onSnapshot(s=>{pics={};s.docs.forEach(d=>pics[d.id]=d.data());render()},lost);
  $("addpic").hidden=false;
